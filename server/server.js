@@ -22,8 +22,16 @@ dotenv.config();
 const app = express();
 const PORT = process.env.PORT || 5000;
 const MONGODB_URI = process.env.MONGODB_URI || 'mongodb+srv://Sampath3763:Sampath0510@cluster0.tozszet.mongodb.net/SkillSwap?appName=Cluster0';
-const CORS_ORIGIN = process.env.CORS_ORIGIN || 'http://localhost:3000';
+const RAW_CORS_ORIGIN = process.env.CORS_ORIGIN || 'http://localhost:3000';
+const ALLOWED_ORIGINS = RAW_CORS_ORIGIN.split(',')
+  .map((o) => o.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
 const SESSION_SECRET = process.env.SESSION_SECRET || 'skillswap_secret_key_12345';
+const isProd = process.env.NODE_ENV === 'production';
+
+if (isProd) {
+  app.set('trust proxy', 1);
+}
 
 const scryptAsync = util.promisify(crypto.scrypt);
 
@@ -59,7 +67,19 @@ async function getNextSequence(name) {
 }
 
 // Middleware
-app.use(cors({ origin: CORS_ORIGIN, credentials: true }));
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      if (!origin) return callback(null, true);
+      const cleanOrigin = origin.replace(/\/+$/, '');
+      if (ALLOWED_ORIGINS.includes('*') || ALLOWED_ORIGINS.includes(cleanOrigin)) {
+        return callback(null, true);
+      }
+      return callback(new Error(`CORS blocked for origin: ${origin}`));
+    },
+    credentials: true,
+  })
+);
 app.use(bodyParser.json({ limit: '10mb' }));
 app.use(bodyParser.urlencoded({ limit: '10mb', extended: true }));
 
@@ -69,6 +89,7 @@ app.use(
     secret: SESSION_SECRET,
     resave: false,
     saveUninitialized: false,
+    proxy: isProd,
     store: MongoStore.create({
       mongoUrl: MONGODB_URI,
       collectionName: 'sessions',
@@ -76,8 +97,8 @@ app.use(
     cookie: {
       maxAge: 1000 * 60 * 60 * 24 * 7, // 7 days
       httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
+      secure: isProd,
+      sameSite: isProd ? 'none' : 'lax',
     },
   })
 );
@@ -808,8 +829,8 @@ mongoose
   .then(() => {
     console.log('✓ Successfully connected to MongoDB Atlas');
     console.log(`✓ Database: ${mongoose.connection.name}`);
-    app.listen(PORT, () => {
-      console.log(`✓ SkillSwap API Server running at http://localhost:${PORT}`);
+    app.listen(PORT, '0.0.0.0', () => {
+      console.log(`✓ SkillSwap API Server running on port ${PORT}`);
     });
   })
   .catch((err) => {

@@ -1,4 +1,4 @@
-const API_BASE_URL = import.meta.env.VITE_API_URL || "/api";
+const API_BASE_URL = (import.meta.env.VITE_API_URL || "").trim();
 const TOKEN_STORAGE_KEY = "skillswap_token";
 
 type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -17,8 +17,13 @@ export function setAuthToken(token: string | null) {
 
 export function apiUrl(path: string): string {
   if (path.startsWith("http://") || path.startsWith("https://")) return path;
-  const normalizedBase = API_BASE_URL.endsWith("/") ? API_BASE_URL.slice(0, -1) : API_BASE_URL;
   const normalizedPath = path.startsWith("/") ? path : `/${path}`;
+  if (!API_BASE_URL) return normalizedPath;
+
+  let normalizedBase = API_BASE_URL.replace(/\/+$/, "");
+  if (normalizedBase.endsWith("/api") && normalizedPath.startsWith("/api/")) {
+    normalizedBase = normalizedBase.slice(0, -4);
+  }
   return `${normalizedBase}${normalizedPath}`;
 }
 
