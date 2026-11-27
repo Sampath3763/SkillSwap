@@ -135,7 +135,14 @@ app.get('/health', (req, res) => {
 // ==========================================
 // SkillSwap Platform API (Used by Frontend)
 // ==========================================
-
+//root at no name endpoint
+app.get('/', (req, res) => {
+  res.status(200).json({
+    success: true,
+    message: 'Welcome to SkillSwap API Server',
+    status: 'Running'
+  });
+});
 // Clerk User Sync
 app.post('/api/user/sync', async (req, res) => {
   try {
@@ -211,7 +218,7 @@ app.post('/api/user/onboarding', async (req, res) => {
       // Create new user in MongoDB
       const newId = await getNextSequence('users');
       const preferredUsername = (username || name || `user_${newId}`).toLowerCase().replace(/[^a-z0-9_]/g, '_');
-      
+
       const newUser = {
         id: newId,
         clerkId: resolvedClerkId,
@@ -361,7 +368,7 @@ app.get('/api/skills', async (req, res) => {
     if (search) query.name = { $regex: new RegExp(search, 'i') };
 
     const skills = await db.collection('skills').find(query).toArray();
-    
+
     // Attach user information to each skill
     const userIds = [...new Set(skills.map((s) => s.userId).filter(Boolean))];
     const users = await db
